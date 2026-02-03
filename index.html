@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>北京咖啡厅现金流测算模型（自购vs租赁）</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 24px;
+        }
+        /* 模式切换样式 */
+        .mode-switch {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .mode-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+        .mode-item input[type="radio"] {
+            width: auto;
+            height: 16px;
+            width: 16px;
+        }
+        h2 {
+            color: #555;
+            margin: 20px 0 15px;
+            font-size: 18px;
+            border-left: 4px solid #6f42c1;
+            padding-left: 10px;
+        }
+        .input-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .input-item {
+            flex: 1;
+            min-width: 200px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-weight: 500;
+        }
+        label .tip {
+            font-size: 12px;
+            color: #999;
+            font-weight: normal;
+            margin-left: 5px;
+        }
+        input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            min-height: 36px;
+        }
+        input:focus {
+            outline: none;
+            border-color: #6f42c1;
+        }
+        /* 隐藏/显示区域 */
+        .hidden {
+            display: none;
+        }
+        button {
+            background-color: #6f42c1;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            display: block;
+            margin: 20px auto;
+        }
+        button:hover {
+            background-color: #5a32a3;
+        }
+        .result-section {
+            margin-top: 30px;
+        }
+        .result-card {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .result-card > div {
+            flex: 1;
+            min-width: 250px;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #eee;
+        }
+        .result-label {
+            color: #333;
+            font-weight: 500;
+        }
+        .result-value {
+            color: #6f42c1;
+            font-weight: bold;
+        }
+        .chart-container {
+            height: 400px;
+            margin-top: 20px;
+        }
+        .note {
+            color: #999;
+            font-size: 12px;
+            margin-top: 10px;
+            text-align: center;
+            line-height: 1.5;
+        }
+        .warning {
+            color: #dc3545;
+            font-size: 12px;
+            margin-top: 3px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>北京咖啡厅经营性现金流测算模型（自购 vs 租赁）</h1>
+
+        <!-- 模式切换 -->
+        <div class="mode-switch">
+            <div class="mode-item">
+                <input type="radio" name="operationMode" id="buyMode" value="buy" checked>
+                <label for="buyMode">自购店铺模式</label>
+            </div>
+            <div class="mode-item">
+                <input type="radio" name="operationMode" id="rentMode" value="rent">
+                <label for="rentMode">租赁店铺模式</label>
+            </div>
+        </div>
+
+        <!-- 基础参数（通用） -->
+        <h2>一、基础通用参数</h2>
+        <div class="input-group">
+            <div class="input-item">
+                <label>店铺面积（㎡）<span class="tip">建议50-200㎡</span></label>
+                <input type="number" id="shopArea" value="100" min="10" max="500">
+            </div>
+            <div class="input-item">
+                <label>装修成本（元/㎡）<span class="tip">咖啡厅均价1500-3000元/㎡</span></label>
+                <input type="number" id="decorCostPerSqm" value="2000" min="0">
+            </div>
+            <div class="input-item">
+                <label>设备采购成本（元）<span class="tip">含咖啡机/冰箱/桌椅等</span></label>
+                <input type="number" id="equipmentCost" value="200000" min="0">
+            </div>
+        </div>
+        <div class="input-group">
+            <div class="input-item">
+                <label>初始备货成本（元）<span class="tip">咖啡豆/牛奶/甜品等</span></label>
+                <input type="number" id="stockCost" value="50000" min="0">
+            </div>
+            <div class="input-item">
+                <label>其他初始投入（元）<span class="tip">办证/宣传/杂费等</span></label>
+                <input type="number" id="otherInitCost" value="30000" min="0">
+            </div>
+        </div>
+
+        <!-- 自购模式专属参数 -->
+        <div id="buyParams" class="params-section">
+            <h2>二、自购模式专属参数</h2>
+            <div class="input-group">
+                <div class="input-item">
+                    <label>北京商铺单价（元/㎡）<span class="tip">核心区8-15万，非核心区3-6万</span></label>
+                    <input type="number" id="shopPricePerSqm" value="60000" min="0">
+                </div>
+                <div class="input-item">
+                    <label>购房总价（自动计算）</label>
+                    <input type="number" id="totalShopPrice" value="6000000" readonly>
+                </div>
+                <div class="input-item">
+                    <label>店铺折旧年限（年）<span class="tip">商用房默认20年</span></label>
+                    <input type="number" id="shopDepreciationYears" value="20" min="5" max="50">
+                </div>
+            </div>
+            <div class="input-group">
+                <div class="input-item">
+                    <label>装修折旧年限（年）<span class="tip">自购默认5年</span></label>
+                    <input type="number" id="decorDepreciationYears" value="5" min="1" max="20">
+                </div>
+                <div class="input-item">
+                    <label>月店铺折旧（自动计算）</label>
+                    <input type="number" id="shopDepreciationCost" value="25000" readonly>
+                </div>
+                <div class="input-item">
+                    <label>月装修折旧（自动计算）</label>
+                    <input type="number" id="decorDepreciationCost" value="3333" readonly>
+                </div>
+            </div>
+        </div>
+
+        <!-- 租赁模式专属参数 -->
+        <div id="rentParams" class="params-section hidden">
+            <h2>二、租赁模式专属参数</h2>
+            <div class="input-group">
+                <div class="input-item">
+                    <label>月租金（元/㎡）<span class="tip">核心区300-600，非核心区100-300</span></label>
+                    <input type="number" id="rentPerSqm" value="200" min="0">
+                </div>
+                <div class="input-item">
+                    <label>月租金总额（自动计算）</label>
+                    <input type="number" id="totalRent" value="20000" readonly>
+                </div>
+                <div class="input-item">
+                    <label>租金押金（月）<span class="tip">押一付三/押二付一等</span></label>
+                    <input type="number" id="rentDepositMonths" value="3" min="0" max="12">
+                </div>
+            </div>
+            <div class="input-group">
+                <div class="input-item">
+                    <label>装修摊销年限（年）<span class="tip">租赁默认3年</span></label>
+                    <input type="number" id="decorAmortizeYears" value="3" min="1" max="10">
+                </div>
+                <div class="input-item">
+                    <label>月装修摊销（自动计算）</label>
+                    <input type="number" id="decorAmortizeCost" value="5556" readonly>
+                </div>
+                <div class="input-item">
+                    <label>租金押金总额（自动计算）</label>
+                    <input type="number" id="totalRentDeposit" value="60000" readonly>
+                </div>
+            </div>
+        </div>
+
+        <!-- 运营收入参数（通用） -->
+        <h2>三、运营收入参数</h2>
+        <div class="input-group">
+            <div class="input-item">
+                <label>客单价（元）<span class="tip">精品35-60元，大众25-40元</span></label>
+                <input type="number" id="avgPricePerCustomer" value="40" min="10" max="200">
+            </div>
+            <div class="input-item">
+                <label>日均客流（人）<span class="tip">建议0.8-1.2人/㎡·天</span></label>
+                <input type="number" id="dailyCustomers" value="80" min="0">
+            </div>
+            <div class="input-item">
+                <label>月营业天数（天）</label>
+                <input type="number" id="monthDays" value="30" min="25" max="31">
+            </div>
+        </div>
+        <div class="input-group">
+            <div class="input-item">
+                <label>毛利率（%）<span class="tip">咖啡厅65%-75%</span></label>
+                <input type="number" id="grossProfitRate" value="70" min="0" max="100">
+            </div>
+            <div class="input-item">
+                <label>月度营业收入（自动计算）</label>
+                <input type="number" id="monthRevenue" value="96000" readonly>
+            </div>
+            <div class="input-item">
+                <label>月度毛利（自动计算）</label>
+                <input type="number" id="monthGrossProfit" value="67200" readonly>
+            </div>
+        </div>
+
+        <!-- 运营成本参数（通用） -->
+        <h2>四、月度运营成本参数</h2>
+        <div class="input-group">
+            <div class="input-item">
+                <label>人工成本（元/月）<span class="tip">建议300-500元/㎡·月</span></label>
+                <input type="number" id="laborCost" value="30000" min="0">
+            </div>
+            <div class="input-item">
+                <label>水电成本（元/月）<span class="tip">建议50-80元/㎡·月</span></label>
+                <input type="number" id="waterElectricCost" value="6000" min="0">
+            </div>
+            <div class="input-item">
+                <label>物业费（元/月）<span class="tip">租赁需确认是否含在租金内</span></label>
+                <input type="number" id="propertyCost" value="2000" min="0">
+            </div>
+        </div>
+        <div class="input-group">
+            <div class="input-item">
+                <label>税费（元/月）<span class="tip">按营收3%（小规模纳税人）</span></label>
+                <input type="number" id="taxCost" value="2880" min="0">
+            </div>
+            <div class="input-item">
+                <label>其他杂费（元/月）<span class="tip">耗材/维修/营销等</span></label>
+                <input type="number" id="otherCost" value="3000" min="0">
+            </div>
+            <div class="input-item">
+                <label>月度总运营成本（自动计算）</label>
+                <input type="number" id="monthTotalCost" value="67880" readonly>
+            </div>
+        </div>
+
+        <!-- 计算按钮 -->
+        <button onclick="calculateCashFlow()">开始测算现金流</button>
+
+        <!-- 测算结果 -->
+        <div class="result-section">
+            <h2>五、现金流测算结果</h2>
+            <div class="result-card">
+                <div>
+                    <h3 style="margin-bottom: 10px; color: #6f42c1;">核心指标</h3>
+                    <div class="result-item">
+                        <span class="result-label">当前模式</span>
+                        <span class="result-value" id="currentMode">自购店铺模式</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">初始总投入（元）</span>
+                        <span class="result-value" id="totalInitCost">6280000</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">月度经营性现金流（元）</span>
+                        <span class="result-value" id="monthCashFlow">-680</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">年度经营性现金流（元）</span>
+                        <span class="result-value" id="yearCashFlow">-8160</span>
+                    </div>
+                </div>
+                <div>
+                    <h3 style="margin-bottom: 10px; color: #6f42c1;">回本与盈利</h3>
+                    <div class="result-item">
+                        <span class="result-label">累计回本周期（月）</span>
+                        <span class="result-value" id="paybackPeriod">亏损状态，无法回本</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">年度净利润（元）</span>
+                        <span class="result-value" id="yearNetProfit">-8160</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">静态投资回报率（年）</span>
+                        <span class="result-value" id="roiRate">-0.13%</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">盈亏平衡日均客流（人）</span>
+                        <span class="result-value" id="breakEvenCustomers">81</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 现金流图表 -->
+            <div class="chart-container">
+                <canvas id="cashFlowChart"></canvas>
+            </div>
+        </div>
+
+        <div class="note">
+            注：1. 自购模式折旧按直线法计算（总价/折旧年限/12）；租赁模式装修按直线摊销；2. 税费按营收3%（小规模纳税人）估算，实际以税务核定为准；3. 静态投资回报率=年度净利润/初始总投入×100%；4. 本模型仅为测算参考，不构成投资建议；5. 盈亏平衡客流=（月度总成本/毛利率）/(客单价×月营业天数)。
+        </div>
+    </div>
+
+    <script>
+        // 全局变量存储当前模式
+        let currentMode = 'buy';
+
+        // 初始化
+        window.onload = function() {
+            // 模式切换事件
+            document.querySelectorAll('input[name="operationMode"]').forEach(radio => {
+                radio.addEventListener('change', function() {
+                    currentMode = this.value;
+                    toggleModeParams();
+                    // 重新计算关联参数
+                    updateAllAutoParams();
+                });
+            });
+
+            // 通用参数联动计算
+            document.getElementById('shopArea').addEventListener('input', updateAllAutoParams);
+            document.getElementById('decorCostPerSqm').addEventListener('input', updateAllAutoParams);
+            document.getElementById('shopPricePerSqm').addEventListener('input', updateAllAutoParams);
+            document.getElementById('shopDepreciationYears').addEventListener('input', updateAllAutoParams);
+            document.getElementById('decorDepreciationYears').addEventListener('input', updateAllAutoParams);
+            document.getElementById('rentPerSqm').addEventListener('input', updateAllAutoParams);
+            document.getElementById('rentDepositMonths').addEventListener('input', updateAllAutoParams);
+            document.getElementById('decorAmortizeYears').addEventListener('input', updateAllAutoParams);
+
+            // 收入参数联动计算
+            document.getElementById('avgPricePerCustomer').addEventListener('input', updateRevenue);
+            document.getElementById('dailyCustomers').addEventListener('input', updateRevenue);
+            document.getElementById('monthDays').addEventListener('input', updateRevenue);
+            document.getElementById('grossProfitRate').addEventListener('input', updateRevenue);
+
+            // 成本参数联动计算
+            document.getElementById('laborCost').addEventListener('input', updateTotalCost);
+            document.getElementById('waterElectricCost').addEventListener('input', updateTotalCost);
+            document.getElementById('propertyCost').addEventListener('input', updateTotalCost);
+            document.getElementById('taxCost').addEventListener('input', updateTotalCost);
+            document.getElementById('otherCost').addEventListener('input', updateTotalCost);
+
+            // 初始化计算
+            toggleModeParams();
+            updateAllAutoParams();
+            updateRevenue();
+            updateTotalCost();
+            calculateCashFlow();
+        };
+
+        // 切换模式参数显示/隐藏
+        function toggleModeParams() {
+            const buyParams = document.getElementById('buyParams');
+            const rentParams = document.getElementById('rentParams');
+            const currentModeText = document.getElementById('currentMode');
+
+            if (currentMode === 'buy') {
+                buyParams.classList.remove('hidden');
+                rentParams.classList.add('hidden');
+                currentModeText.textContent = '自购店铺模式';
+            } else {
+                buyParams.classList.add('hidden');
+                rentParams.classList.remove('hidden');
+                currentModeText.textContent = '租赁店铺模式';
+            }
+        }
+
+        // 更新所有自动计算参数（通用+模式专属）
+        function updateAllAutoParams() {
+            const area = Number(document.getElementById('shopArea').value) || 0;
+            
+            // 自购模式：购房总价、折旧
+            if (currentMode === 'buy') {
+                const shopPricePerSqm = Number(document.getElementById('shopPricePerSqm').value) || 0;
+                const totalShopPrice = shopPricePerSqm * area;
+                document.getElementById('totalShopPrice').value = Math.round(totalShopPrice);
+
+                // 店铺月折旧 = 购房总价 / 折旧年限 / 12
+                const shopDeprYears = Number(document.getElementById('shopDepreciationYears').value) || 20;
+                const shopDeprCost = totalShopPrice / (shopDeprYears * 12);
+                document.getElementById('shopDepreciationCost').value = Math.round(shopDeprCost);
+
+                // 装修月折旧 = 装修总成本 / 装修折旧年限 / 12
+                const decorCostPerSqm = Number(document.getElementById('decorCostPerSqm').value) || 0;
+                const totalDecorCost = decorCostPerSqm * area;
+                const decorDeprYears = Number(document.getElementById('decorDepreciationYears').value) || 5;
+                const decorDeprCost = totalDecorCost / (decorDeprYears * 12);
+                document.getElementById('decorDepreciationCost').value = Math.round(decorDeprCost);
+            }
+
+            // 租赁模式：租金、押金、摊销
+            if (currentMode === 'rent') {
+                const rentPerSqm = Number(document.getElementById('rentPerSqm').value) || 0;
+                const totalRent = rentPerSqm * area;
+                document.getElementById('totalRent').value = Math.round(totalRent);
+
+                // 租金押金 = 月租金 × 押金月数
+                const rentDepositMonths = Number(document.getElementById('rentDepositMonths').value) || 0;
+                const totalRentDeposit = totalRent * rentDepositMonths;
+                document.getElementById('totalRentDeposit').value = Math.round(totalRentDeposit);
+
+                // 装修月摊销 = 装修总成本 / 摊销年限 / 12
+                const decorCostPerSqm = Number(document.getElementById('decorCostPerSqm').value) || 0;
+                const totalDecorCost = decorCostPerSqm * area;
+                const decorAmortizeYears = Number(document.getElementById('decorAmortizeYears').value) || 3;
+                const decorAmortizeCost = totalDecorCost / (decorAmortizeYears * 12);
+                document.getElementById('decorAmortizeCost').value = Math.round(decorAmortizeCost);
+            }
+
+            // 更新初始总投入
+            updateInitTotal();
+            // 重新计算总成本（因为折旧/摊销/租金变化）
+            updateTotalCost();
+        }
+
+        // 计算初始总投入
+        function updateInitTotal() {
+            const area = Number(document.getElementById('shopArea').value) || 0;
+            const decorCostPerSqm = Number(document.getElementById('decorCostPerSqm').value) || 0;
+            const totalDecorCost = decorCostPerSqm * area;
+            const equipmentCost = Number(document.getElementById('equipmentCost').value) || 0;
+            const stockCost = Number(document.getElementById('stockCost').value) || 0;
+            const otherInitCost = Number(document.getElementById('otherInitCost').value) || 0;
+
+            let totalInitCost = 0;
+            if (currentMode === 'buy') {
+                // 自购：购房+装修+设备+备货+其他
+                const totalShopPrice = Number(document.getElementById('totalShopPrice').value) || 0;
+                totalInitCost = totalShopPrice + totalDecorCost + equipmentCost + stockCost + otherInitCost;
+            } else {
+                // 租赁：装修+设备+备货+押金+其他
+                const totalRentDeposit = Number(document.getElementById('totalRentDeposit').value) || 0;
+                totalInitCost = totalDecorCost + equipmentCost + stockCost + totalRentDeposit + otherInitCost;
+            }
+
+            document.getElementById('totalInitCost').value = Math.round(totalInitCost);
+        }
+
+        // 计算月度收入和毛利
+        function updateRevenue() {
+            const avgPrice = Number(document.getElementById('avgPricePerCustomer').value) || 0;
+            const dailyCus = Number(document.getElementById('dailyCustomers').value) || 0;
+            const monthDay = Number(document.getElementById('monthDays').value) || 30;
+            const grossRate = Number(document.getElementById('grossProfitRate').value) / 100 || 0.7;
+
+            // 月度营收 = 客单价 × 日均客流 × 月营业天数
+            const monthRev = avgPrice * dailyCus * monthDay;
+            // 月度毛利 = 营收 × 毛利率
+            const monthGross = monthRev * grossRate;
+
+            document.getElementById('monthRevenue').value = Math.round(monthRev);
+            document.getElementById('monthGrossProfit').value = Math.round(monthGross);
+
+            // 同步更新税费（按营收3%）
+            document.getElementById('taxCost').value = Math.round(monthRev * 0.03);
+        }
+
+        // 计算月度总运营成本
+        function updateTotalCost() {
+            const labor = Number(document.getElementById('laborCost').value) || 0;
+            const waterElec = Number(document.getElementById('waterElectricCost').value) || 0;
+            const property = Number(document.getElementById('propertyCost').value) || 0;
+            const tax = Number(document.getElementById('taxCost').value) || 0;
+            const other = Number(document.getElementById('otherCost').value) || 0;
+
+            let monthTotalCost = labor + waterElec + property + tax + other;
+
+            // 自购模式：加店铺折旧+装修折旧
+            if (currentMode === 'buy') {
+                const shopDepr = Number(document.getElementById('shopDepreciationCost').value) || 0;
+                const decorDepr = Number(document.getElementById('decorDepreciationCost').value) || 0;
+                monthTotalCost += shopDepr + decorDepr;
+            }
+
+            // 租赁模式：加月租金+装修摊销
+            if (currentMode === 'rent') {
+                const totalRent = Number(document.getElementById('totalRent').value) || 0;
+                const decorAmortize = Number(document.getElementById('decorAmortizeCost').value) || 0;
+                monthTotalCost += totalRent + decorAmortize;
+            }
+
+            document.getElementById('monthTotalCost').value = Math.round(monthTotalCost);
+        }
+
+        // 核心：计算现金流及衍生指标
+        function calculateCashFlow() {
+            // 1. 获取核心数据
+            const monthGross = Number(document.getElementById('monthGrossProfit').value) || 0;
+            const monthTotalCost = Number(document.getElementById('monthTotalCost').value) || 0;
+            const totalInitCost = Number(document.getElementById('totalInitCost').value) || 0;
+            const avgPrice = Number(document.getElementById('avgPricePerCustomer').value) || 0;
+            const monthDays = Number(document.getElementById('monthDays').value) || 30;
+            const grossRate = Number(document.getElementById('grossProfitRate').value) / 100 || 0.7;
+
+            // 2. 核心计算
+            // 月度现金流 = 月度毛利 - 月度总成本
+            const monthCash = monthGross - monthTotalCost;
+            // 年度现金流 = 月度 × 12
+            const yearCash = monthCash * 12;
+            // 年度净利润 = 年度现金流（简化，未考虑所得税）
+            const yearNetProfit = yearCash;
+
+            // 3. 回本周期
+            let paybackPeriod = '';
+            if (monthCash <= 0) {
+                paybackPeriod = '亏损状态，无法回本';
+            } else {
+                const months = Math.ceil(totalInitCost / monthCash);
+                const years = (months / 12).toFixed(1);
+                paybackPeriod = `${months} 个月（约 ${years} 年）`;
+            }
+
+            // 4. 静态投资回报率 = (年度净利润 / 初始总投入) × 100%
+            let roiRate = '0%';
+            if (totalInitCost > 0) {
+                const roi = (yearNetProfit / totalInitCost) * 100;
+                roiRate = `${roi.toFixed(2)}%`;
+            }
+
+            // 5. 盈亏平衡日均客流 = 月度总成本/(毛利率×客单价×月营业天数)
+            let breakEvenCustomers = 0;
+            if (avgPrice > 0 && grossRate > 0 && monthDays > 0) {
+                breakEvenCustomers = Math.ceil(monthTotalCost / (grossRate * avgPrice * monthDays));
+            }
+
+            // 6. 更新结果显示
+            document.getElementById('monthCashFlow').textContent = monthCash.toLocaleString() + ' 元';
+            document.getElementById('yearCashFlow').textContent = yearCash.toLocaleString() + ' 元';
+            document.getElementById('paybackPeriod').textContent = paybackPeriod;
+            document.getElementById('yearNetProfit').textContent = yearNetProfit.toLocaleString() + ' 元';
+            document.getElementById('roiRate').textContent = roiRate;
+            document.getElementById('breakEvenCustomers').textContent = breakEvenCustomers + ' 人/天';
+
+            // 7. 生成现金流图表
+            generateChart(monthCash);
+        }
+
+        // 生成现金流可视化图表
+        function generateChart(monthCash) {
+            const ctx = document.getElementById('cashFlowChart').getContext('2d');
+            
+            // 模拟12个月的现金流数据
+            const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+            const monthCashData = Array(12).fill(monthCash);
+            
+            // 计算累计现金流
+            let cumulative = 0;
+            const cumulativeData = monthCashData.map(cash => {
+                cumulative += cash;
+                return cumulative;
+            });
+            
+            // 销毁旧图表（避免重复渲染）
+            if (window.cashFlowChartInstance) {
+                window.cashFlowChartInstance.destroy();
+            }
+            
+            // 创建新图表
+            window.cashFlowChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [
+                        {
+                            label: '月度现金流（元）',
+                            data: monthCashData,
+                            borderColor: '#6f42c1',
+                            backgroundColor: 'rgba(111, 66, 193, 0.1)',
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.3
+                        },
+                        {
+                            label: '累计现金流（元）',
+                            data: cumulativeData,
+                            borderColor: '#28a745',
+                            backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `咖啡厅年度现金流趋势（${currentMode === 'buy' ? '自购模式' : '租赁模式'}）`,
+                            font: { size: 16 }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.raw.toLocaleString() + ' 元';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: '金额（元）'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toLocaleString();
+                                }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '月份'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
